@@ -979,3 +979,158 @@ test("signed booking tickets enforce venue authorization, time windows and one-t
     1,
   );
 });
+
+// Checkout repricing uses real PostgreSQL locks and the existing fake gateway only.
+async function couponHold(hour, customerId = player.id, engine = reservations) {
+  const begins = new Date(start);
+  begins.setUTCHours(hour);
+  return engine.reserve({
+    customerId,
+    resourceId: resource.id,
+    sportId: sport.id,
+    startsAt: begins,
+    endsAt: new Date(begins.getTime() + 3600000),
+    participants: 2,
+    idempotencyKey: randomUUID(),
+  });
+}
+async function checkoutCoupon(value = 2500, usageLimit = null) {
+  return db.coupon.create({
+    data: {
+      code: randomUUID().replaceAll("-", "").toUpperCase(),
+      kind: "PERCENT_BPS",
+      value,
+      usageLimit,
+      usagePerUser: 1,
+      validFrom: new Date(Date.now() - 1000),
+      validUntil: new Date(Date.now() + 86400000),
+    },
+  });
+}
+test("payment-page promo apply, repeat, replace and remove preserve server pricing and original hold", async () => {
+  const engine = new ReservationService(db, {
+    taxBasisPoints: 1000,
+    feeMinor: 500,
+  });
+  const hold = await couponHold(0, player.id, engine),
+    coupon = await checkoutCoupon(),
+    replacement = await checkoutCoupon(1000);
+  const applied = await engine.applyCoupon(
+    player.id,
+    hold.id,
+    coupon.code.toLowerCase(),
+  );
+  assert.equal(applied.totalMinor, 8750);
+  assert.equal(applied.discountMinor, 2500);
+  assert.equal(applied.taxMinor, 750);
+  const replay = await engine.reserve({
+    customerId: player.id,
+    resourceId: resource.id,
+    sportId: sport.id,
+    startsAt: hold.startsAt,
+    endsAt: hold.endsAt,
+    participants: hold.participants,
+    idempotencyKey: hold.idempotencyKey,
+  });
+  assert.equal(replay.id, hold.id);
+  assert.equal(replay.totalMinor, applied.totalMinor);
+  assert.equal(applied.holdExpiresAt.getTime(), hold.holdExpiresAt.getTime());
+  assert.equal(
+    (await engine.applyCoupon(player.id, hold.id, coupon.code)).totalMinor,
+    8750,
+  );
+  assert.equal(
+    await db.couponRedemption.count({ where: { bookingId: hold.id } }),
+    1,
+  );
+  await assert.rejects(engine.applyCoupon(player.id, hold.id, "INVALID_CODE"), {
+    statusCode: 409,
+  });
+  assert.equal(
+    (await db.booking.findUnique({ where: { id: hold.id } })).totalMinor,
+    8750,
+  );
+  assert.equal(
+    (await engine.applyCoupon(player.id, hold.id, replacement.code))
+      .discountMinor,
+    1000,
+  );
+  const removed = await engine.applyCoupon(player.id, hold.id, null);
+  assert.equal(removed.totalMinor, 11500);
+  assert.equal(removed.discountMinor, 0);
+  assert.equal(
+    await db.couponRedemption.count({ where: { bookingId: hold.id } }),
+    0,
+  );
+});
+test("promo cannot mutate another user's booking, expired hold or existing payment order", async () => {
+  const hold = await couponHold(1),
+    coupon = await checkoutCoupon();
+  await assert.rejects(
+    reservations.applyCoupon(other.id, hold.id, coupon.code),
+    { statusCode: 404 },
+  );
+  await db.booking.update({
+    where: { id: hold.id },
+    data: { holdExpiresAt: new Date(Date.now() - 1000) },
+  });
+  await assert.rejects(
+    reservations.applyCoupon(player.id, hold.id, coupon.code),
+    { statusCode: 409 },
+  );
+  const payable = await couponHold(2);
+  const order = await finance.order(player.id, payable.id, randomUUID());
+  await assert.rejects(
+    reservations.applyCoupon(player.id, payable.id, coupon.code),
+    { statusCode: 409 },
+  );
+  assert.equal(order.amountMinor, payable.totalMinor);
+});
+test("competing holds cannot exceed a promo's global usage limit", async () => {
+  const coupon = await checkoutCoupon(2500, 1),
+    holds = await Promise.all([couponHold(3), couponHold(4, other.id)]);
+  const results = await Promise.allSettled(
+    holds.map((h) => reservations.applyCoupon(h.customerId, h.id, coupon.code)),
+  );
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(
+    await db.couponRedemption.count({ where: { couponId: coupon.id } }),
+    1,
+  );
+});
+test("full-discount promo confirms without creating a payment and emits one confirmation", async () => {
+  const hold = await couponHold(5),
+    coupon = await checkoutCoupon(10000);
+  const booking = await reservations.applyCoupon(
+    player.id,
+    hold.id,
+    coupon.code,
+  );
+  assert.equal(booking.status, "CONFIRMED");
+  assert.equal(booking.totalMinor, 0);
+  assert.equal(booking.holdExpiresAt, null);
+  assert.equal(await db.payment.count({ where: { bookingId: hold.id } }), 0);
+  assert.equal(
+    await db.outboxEvent.count({
+      where: { aggregateId: hold.id, topic: "booking.confirmed" },
+    }),
+    1,
+  );
+  await assert.rejects(
+    reservations.applyCoupon(player.id, hold.id, coupon.code),
+    { statusCode: 409 },
+  );
+});
+test("payment order and promo races produce a consistent immutable payable amount", async () => {
+  const hold = await couponHold(6),
+    coupon = await checkoutCoupon();
+  const results = await Promise.allSettled([
+    reservations.applyCoupon(player.id, hold.id, coupon.code),
+    finance.order(player.id, hold.id, randomUUID()),
+  ]);
+  const order = results[1];
+  assert.equal(order.status, "fulfilled");
+  const persisted = await db.booking.findUnique({ where: { id: hold.id } });
+  assert.equal(order.value.amountMinor, persisted.totalMinor);
+  assert.equal(persisted.status, "PAYMENT_PENDING");
+});

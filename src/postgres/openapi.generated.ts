@@ -749,6 +749,64 @@ export const openApi = {
         }
       }
     },
+    "/bookings/{id}/coupon": {
+      "patch": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "PATCH /bookings/{id}/coupon",
+        "operationId": "patch_bookings__id__coupon",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Insufficient permission"
+          },
+          "409": {
+            "description": "State or uniqueness conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          },
+          "500": {
+            "description": "Unexpected server error; includes a request ID"
+          },
+          "2XX": {
+            "description": "Successful response; 204 responses have no body"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
     "/bookings/{id}/cancellation": {
       "get": {
         "tags": [

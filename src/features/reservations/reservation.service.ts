@@ -80,6 +80,105 @@ export class ReservationService {
     private billing: BillingOptions = {},
   ) {}
 
+  /** Reprice only an owned, unexpired hold before any gateway order exists. */
+  async applyCoupon(actor: string, bookingId: string, code: string | null) {
+    return this.db.$transaction(async (tx) => {
+      // PaymentService.order uses this same lock, so payment and repricing cannot race.
+      await tx.$queryRaw`SELECT id FROM "Booking" WHERE id=${bookingId}::uuid FOR UPDATE`;
+      const booking = await tx.booking.findUnique({
+        where: { id: bookingId },
+        include: {
+          resource: { select: { facility: { select: { venueId: true } } } },
+        },
+      });
+      if (!booking || booking.customerId !== actor)
+        throw new ReservationError(404, "Booking not found");
+      if (
+        booking.status !== "HELD" ||
+        !booking.holdExpiresAt ||
+        booking.holdExpiresAt <= new Date()
+      )
+        throw new ReservationError(
+          409,
+          "Promo codes can only change on an active hold before checkout starts",
+        );
+      if (
+        await tx.payment.findFirst({
+          where: { bookingId },
+          select: { id: true },
+        })
+      )
+        throw new ReservationError(
+          409,
+          "Checkout has already started. This booking's price is locked",
+        );
+      const snapshot = booking.priceSnapshot as Prisma.JsonObject;
+      const normalized = code?.trim().toUpperCase() || undefined;
+      const billed = await bill(
+        tx,
+        {
+          subtotalMinor: booking.subtotalMinor,
+          venueId: booking.resource.facility.venueId,
+          customerId: actor,
+          couponCode: normalized,
+          excludeBookingId: bookingId,
+        },
+        {
+          feeMinor: booking.feeMinor,
+          taxBasisPoints:
+            typeof snapshot.taxBasisPoints === "number"
+              ? snapshot.taxBasisPoints
+              : 0,
+        },
+      );
+      await tx.couponRedemption.deleteMany({ where: { bookingId } });
+      if (billed.couponId)
+        await tx.couponRedemption.create({
+          data: {
+            bookingId,
+            userId: actor,
+            couponId: billed.couponId,
+            discountMinor: billed.discountMinor,
+          },
+        });
+      const updated = await tx.booking.update({
+        where: { id: bookingId },
+        data: {
+          discountMinor: billed.discountMinor,
+          taxMinor: billed.taxMinor,
+          totalMinor: billed.totalMinor,
+          // Keep the original reserve command's couponCode for idempotent reserve retries.
+          priceSnapshot: { ...snapshot, appliedCouponCode: normalized || null },
+          ...(billed.totalMinor === 0
+            ? { status: "CONFIRMED", holdExpiresAt: null }
+            : {}),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: actor,
+          action: "booking.coupon.updated",
+          entityType: "Booking",
+          entityId: bookingId,
+          metadata: {
+            couponCode: normalized || null,
+            discountMinor: billed.discountMinor,
+            totalMinor: billed.totalMinor,
+          },
+        },
+      });
+      if (billed.totalMinor === 0)
+        await tx.outboxEvent.create({
+          data: {
+            topic: "booking.confirmed",
+            aggregateId: bookingId,
+            payload: { bookingId, customerId: actor },
+          },
+        });
+      return updated;
+    });
+  }
+
   async reserve(input: ReserveCommand) {
     const { startsAt, endsAt } = input;
     if (

@@ -8,6 +8,7 @@ export async function bill(
     venueId: string;
     customerId: string;
     couponCode?: string;
+    excludeBookingId?: string;
   },
   options: BillingOptions,
 ) {
@@ -42,6 +43,9 @@ export async function bill(
       throw new ReservationError(409, "Coupon is not valid for this booking");
     const active: Prisma.CouponRedemptionWhereInput = {
       couponId: coupon.id,
+      ...(input.excludeBookingId
+        ? { bookingId: { not: input.excludeBookingId } }
+        : {}),
       booking: {
         status: { in: ["HELD", "PAYMENT_PENDING", "CONFIRMED", "COMPLETED"] },
       },

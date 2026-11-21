@@ -203,10 +203,26 @@ export function managementRoutes(db: PrismaClient, auth: RequestHandler) {
       .min(1)
       .default(1)
       .parse(req.query.page);
+    const search = z
+      .string()
+      .trim()
+      .max(100)
+      .default("")
+      .parse(req.query.search);
     res.json({
       success: true,
       data: await db.user.findMany({
-        where: { deletedAt: null },
+        where: {
+          deletedAt: null,
+          ...(search
+            ? {
+                OR: [
+                  { name: { contains: search, mode: "insensitive" as const } },
+                  { email: { contains: search, mode: "insensitive" as const } },
+                ],
+              }
+            : {}),
+        },
         select: {
           id: true,
           name: true,

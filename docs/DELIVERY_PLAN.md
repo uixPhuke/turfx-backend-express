@@ -118,3 +118,7 @@ UPI/QR live enablement and device payment validation remain external release wor
 ### Direct payment selection — 21 November 2026
 
 Mobile checkout now exposes PhonePe, Google Pay, Paytm UPI, QR, cards and other methods as selectable rows, preserving the main PLAYZA CTA. Each choice maps to its own Razorpay instrument preference; non-INR bookings exclude UPI. Local verify: 15 tests plus type/lint/variant checks pass. Browser selection and radio accessibility verified at phone width. Merchant-enabled UPI/QR, native app switching and end-to-end real payments remain external requirements; no new payment submitted.
+
+### UX and payment-page promos — 21 November 2026
+
+Shared app styling, admin task separation/search/contextual forms, owner setup/resource sections, calendar date selection, payment history navigation and notification guidance improved. Promo entry moved from slot selection to payment with an owned, locked, pre-checkout server repricing endpoint. Regression evidence: 57 PostgreSQL tests, 93 legacy tests, 15 mobile helper tests and type/lint/variant guards. Actual browser validation covers admin/promo and owner creation/rate/hours/closure workflows with synthetic local data. See [UX_WORKFLOWS_2026_11_21.md](UX_WORKFLOWS_2026_11_21.md) for scope, rollout order and remaining external/native QA; dedicated Next.js dashboards remain pending.

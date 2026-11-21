@@ -527,6 +527,25 @@ export function createPostgresApp(db: PrismaClient, options: ApiOptions) {
     });
     res.status(201).json({ success: true, data: booking });
   });
+  router.patch("/bookings/:id/coupon", authenticate, async (req, res) => {
+    const input = z
+      .strictObject({
+        code: z
+          .string()
+          .trim()
+          .min(3)
+          .max(80)
+          .regex(/^[A-Za-z0-9_-]+$/)
+          .nullable(),
+      })
+      .parse(req.body);
+    const data = await reservations.applyCoupon(
+      res.locals.identity.user.id,
+      id.parse(req.params.id),
+      input.code,
+    );
+    res.json({ success: true, data });
+  });
   router.get("/bookings", authenticate, async (req, res) => {
     const input = pagination.parse(req.query);
     const bookings = await db.booking.findMany({

@@ -101,3 +101,7 @@ Socket events: `conversation:join`, `message:send`, `message:new` and typing. Ev
 ## Owner gallery update — 18 November 2026
 
 Multiple photo selection, per-photo results/retry, saved previews, cover/reordering and confirmed removal are implemented in the existing Expo management flow against the shared API. Gallery limit20 is enforced transactionally; no migration was added. Owner venue responses include ordered public photo metadata and PATCH `/owner/venues/:id/media/order` accepts the complete unique ID list. See [OWNER_PHOTO_MANAGEMENT.md](OWNER_PHOTO_MANAGEMENT.md) for limits, permissions, actual Cloudinary results, the 50-test PostgreSQL run and device/timeout limitations. This does not mark the planned Next.js dashboards or full owner platform release complete.
+
+## Payment-page promo changes
+
+`PATCH /api/v2/bookings/:id/coupon` requires the booking customer's bearer session and a strict JSON body `{ "code": "PROMO" }` (3–80 letters, digits, underscores or hyphens) or `{ "code": null }` to remove. Returns the updated booking. A missing/other-customer booking returns 404; expired/non-HELD holds, existing payment records and ineligible/overused coupons return 409 without modifying totals. Apply before `POST /payments/orders`; price changes are deliberately refused after checkout begins. The booking hold is not extended. Original reservation retry identity remains compatible. Full discounts confirm without a payment order.
