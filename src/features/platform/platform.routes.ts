@@ -1,3 +1,4 @@
+import { resourceDetails } from "./resource-details";
 import { Router, RequestHandler } from "express";
 import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
@@ -113,6 +114,7 @@ export function platformRoutes(db: PrismaClient, authenticate: RequestHandler) {
           .regex(/^[A-Z]{3}$/)
           .default("INR"),
         sportIds: z.array(id).min(1).max(30),
+        configuration: resourceDetails.optional(),
       })
       .parse(req.body);
     res.status(201).json({

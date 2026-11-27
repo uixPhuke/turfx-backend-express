@@ -418,6 +418,90 @@ test("management changes enforce tenant scope and preserve future bookings", asy
     .send({ capacity: 0 });
   assert.equal(malformed.status, 400);
 });
+test("resource details validate size, reject price injection, enforce scope and expose only public metadata", async () => {
+  const path = `/api/v2/owner/resources/${resource.id}`;
+  assert.equal(
+    (
+      await request(server)
+        .patch(path)
+        .send({ configuration: { surface: "WOOD" } })
+    ).status,
+    401,
+  );
+  for (const configuration of [
+    { dimensions: { length: 0, width: 30, unit: "m" } },
+    { dimensions: { length: 40, width: 30, unit: "yards" } },
+    { surface: "WOOD", amountMinor: 1 },
+    { description: "x".repeat(2001) },
+  ]) {
+    assert.equal(
+      (
+        await request(server)
+          .patch(path)
+          .set("Authorization", bearer())
+          .send({ configuration })
+      ).status,
+      400,
+    );
+  }
+  const configuration = {
+    description: "Floodlit full-size pitch",
+    surface: "SYNTHETIC_GRASS",
+    dimensions: { length: 40, width: 25, unit: "m" },
+  };
+  const valid = await request(server)
+    .patch(path)
+    .set("Authorization", bearer())
+    .send({ configuration });
+  assert.equal(valid.status, 200);
+  assert.deepEqual(valid.body.data.configuration, configuration);
+  const alienFacility = await db.facility.create({
+    data: {
+      name: "Foreign field",
+      venue: {
+        create: {
+          name: "Foreign",
+          description: "Fixture foreign venue",
+          address: {},
+          timezone: "UTC",
+          latitude: 0,
+          longitude: 0,
+          ownerId: userId,
+        },
+      },
+    },
+  });
+  const alien = await db.resource.create({
+    data: {
+      facilityId: alienFacility.id,
+      name: "Foreign court",
+      mode: "EXCLUSIVE",
+      capacity: 4,
+      slotMinutes: 60,
+    },
+  });
+  assert.equal(
+    (
+      await request(server)
+        .patch(`/api/v2/owner/resources/${alien.id}`)
+        .set("Authorization", bearer())
+        .send({ configuration })
+    ).status,
+    403,
+  );
+  await db.resource.update({
+    where: { id: resource.id },
+    data: {
+      configuration: { ...configuration, internalNotes: "PRIVATE_FIXTURE" },
+    },
+  });
+  const detail = await request(server).get(`/api/v2/venues/${venue.id}`);
+  const exposed = detail.body.data.facility_venue
+    .flatMap((f) => f.resource_facility)
+    .find((r) => r.id === resource.id);
+  assert.deepEqual(exposed.configuration, configuration);
+  assert.equal(JSON.stringify(detail.body).includes("PRIVATE_FIXTURE"), false);
+});
 test("reserves over HTTP using server prices and rejects client-supplied prices", async () => {
   const body = {
     resourceId: resource.id,

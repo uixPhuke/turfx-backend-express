@@ -1,3 +1,4 @@
+import { resourceDetails } from "./resource-details";
 import { Router, RequestHandler } from "express";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
@@ -74,6 +75,7 @@ export function managementRoutes(db: PrismaClient, auth: RequestHandler) {
         name: z.string().trim().min(2).max(120).optional(),
         capacity: z.number().int().min(1).max(10000).optional(),
         isActive: z.boolean().optional(),
+        configuration: resourceDetails.optional(),
       })
       .parse(req.body);
     const resource = await db.$transaction(

@@ -1,3 +1,4 @@
+import { publicResourceDetails } from "../features/platform/resource-details";
 import { nearbyVenues } from "../features/customer/discovery";
 import { openApi } from "./openapi.generated";
 import { staffRoutes } from "../features/platform/staff.routes";
@@ -480,6 +481,7 @@ export function createPostgresApp(db: PrismaClient, options: ApiOptions) {
                 mode: true,
                 capacity: true,
                 slotMinutes: true,
+                configuration: true,
                 currency: true,
                 pricingRule_resource: {
                   select: { amountMinor: true, configuration: true },
@@ -496,7 +498,17 @@ export function createPostgresApp(db: PrismaClient, options: ApiOptions) {
       },
     });
     if (!venue) throw new ReservationError(404, "Venue unavailable");
-    res.json({ success: true, data: venue });
+    const publicVenue = {
+      ...venue,
+      facility_venue: venue.facility_venue.map((facility) => ({
+        ...facility,
+        resource_facility: facility.resource_facility.map((resource) => ({
+          ...resource,
+          configuration: publicResourceDetails(resource.configuration),
+        })),
+      })),
+    };
+    res.json({ success: true, data: publicVenue });
   });
   router.get("/resources/:id/availability", async (req, res) => {
     const input = z

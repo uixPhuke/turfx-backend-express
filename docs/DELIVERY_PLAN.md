@@ -122,3 +122,8 @@ Mobile checkout now exposes PhonePe, Google Pay, Paytm UPI, QR, cards and other 
 ### UX and payment-page promos — 21 November 2026
 
 Shared app styling, admin task separation/search/contextual forms, owner setup/resource sections, calendar date selection, payment history navigation and notification guidance improved. Promo entry moved from slot selection to payment with an owned, locked, pre-checkout server repricing endpoint. Regression evidence: 57 PostgreSQL tests, 93 legacy tests, 15 mobile helper tests and type/lint/variant guards. Actual browser validation covers admin/promo and owner creation/rate/hours/closure workflows with synthetic local data. See [UX_WORKFLOWS_2026_11_21.md](UX_WORKFLOWS_2026_11_21.md) for scope, rollout order and remaining external/native QA; dedicated Next.js dashboards remain pending.
+
+
+## UI polish and security validation — 27 November 2026
+
+Implemented consistent payment CTA/radios and compact promos, responsive photo gallery, centered dock with soft footer transition, guided owner venue setup, editable facility amenities and validated resource dimensions/surface metadata. Shared proportions use the phi/Fibonacci scale while preserving accessible controls. Local verification: 58 PostgreSQL tests and 93 legacy tests (26 November); 16 mobile tests, type/lint/variant checks, Prisma validation, Expo Doctor18/18, Android/iOS/web exports and zero npm audit advisories (27 November). No signed build, physical-device/payment handoff, new successful upload or production deployment is claimed. See [UI_UX_SECURITY_2026_11_27.md](UI_UX_SECURITY_2026_11_27.md) for evidence, scoped security review, rollout and remaining native/payment validation.

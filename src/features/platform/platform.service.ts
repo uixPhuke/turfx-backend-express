@@ -141,6 +141,7 @@ export class PlatformService {
       slotMinutes: number;
       currency: string;
       sportIds: string[];
+      configuration?: Prisma.InputJsonValue;
     },
   ) {
     const facility = await this.db.facility.findUnique({
