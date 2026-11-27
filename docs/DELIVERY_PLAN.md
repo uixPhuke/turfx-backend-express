@@ -127,3 +127,10 @@ Shared app styling, admin task separation/search/contextual forms, owner setup/r
 ## UI polish and security validation — 27 November 2026
 
 Implemented consistent payment CTA/radios and compact promos, responsive photo gallery, centered dock with soft footer transition, guided owner venue setup, editable facility amenities and validated resource dimensions/surface metadata. Shared proportions use the phi/Fibonacci scale while preserving accessible controls. Local verification: 58 PostgreSQL tests and 93 legacy tests (26 November); 16 mobile tests, type/lint/variant checks, Prisma validation, Expo Doctor18/18, Android/iOS/web exports and zero npm audit advisories (27 November). No signed build, physical-device/payment handoff, new successful upload or production deployment is claimed. See [UI_UX_SECURITY_2026_11_27.md](UI_UX_SECURITY_2026_11_27.md) for evidence, scoped security review, rollout and remaining native/payment validation.
+
+
+### Location, scroll navigation and combined owner form — 27 November 2026
+
+Replaced the home subtitle with current/selected-location controls, added direction-aware dock visibility with accessibility support, removed the hard footer fade edge, clarified business onboarding/operations and put multi-image selection in the venue details form. Photo retries retain the saved venue and cover order. Mobile verification:22 tests plus TypeScript/ESLint/variant guards; phone-width browser evidence covers selected-area discovery, dock hide/reveal and the combined form. No new Cloudinary upload or native GPS/device success is claimed. See mobile docs/LOCATION_BUSINESS_UX_2026_11_27.md.
+
+Final Android/iOS/web export passed after the final accessibility and retry changes: `/private/tmp/playza-location-final-release-1127` (27 November). These remain unsigned bundle outputs.
