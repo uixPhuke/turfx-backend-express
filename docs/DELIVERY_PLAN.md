@@ -134,3 +134,10 @@ Implemented consistent payment CTA/radios and compact promos, responsive photo g
 Replaced the home subtitle with current/selected-location controls, added direction-aware dock visibility with accessibility support, removed the hard footer fade edge, clarified business onboarding/operations and put multi-image selection in the venue details form. Photo retries retain the saved venue and cover order. Mobile verification:22 tests plus TypeScript/ESLint/variant guards; phone-width browser evidence covers selected-area discovery, dock hide/reveal and the combined form. No new Cloudinary upload or native GPS/device success is claimed. See mobile docs/LOCATION_BUSINESS_UX_2026_11_27.md.
 
 Final Android/iOS/web export passed after the final accessibility and retry changes: `/private/tmp/playza-location-final-release-1127` (27 November). These remain unsigned bundle outputs.
+
+
+### Navigation correction — 27 November 2026
+
+User clarified that only the home greeting/location/search/sport-filter header should hide downward and reveal upward. The bottom dock now stays visible, including during scrolling; its keyboard-hide branch and global scroll visibility state were removed. Discover uses its own measured overlay header with reduced-motion support. Actual phone-width browser checks show the dock visible while the header hides and returns on a slight upward scroll. This supersedes the earlier dock-hide description.
+
+Correction validation passed:22 mobile tests, TypeScript, ESLint, variant guards and Android/iOS/web bundle exports (`/private/tmp/playza-header-final-1127`).
